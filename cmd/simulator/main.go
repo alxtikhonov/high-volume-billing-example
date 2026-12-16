@@ -1,99 +1,101 @@
 package main
 
 import (
-    "context"
-    "flag"
-    "fmt"
-    "log"
-    "math/rand"
-    "sync"
-    "time"
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"math/rand"
+	"os"
+	"sync"
+	"time"
 
-    "github.com/go-redis/redis/v8"
-    "github.com/google/uuid"
-    "github.com/high-volume-billing/internal/redis/client"
+	"github.com/go-redis/redis/v8"
+	"github.com/google/uuid"
+	"github.com/high-volume-billing/internal/redis"
 )
 
 var (
-    users      = flag.Int("users", 1000, "number of virtual users")
-    calls      = flag.Int("calls", 50, "calls per user")
-    shortRatio = flag.Float64("short-ratio", 0.7, "ratio of short calls (1-60s)")
+	users      = flag.Int("users", 1000, "number of virtual users")
+	calls      = flag.Int("calls", 50, "calls per user")
+	shortRatio = flag.Float64("short-ratio", 0.7, "ratio of short calls (1-60s)")
 )
 
 func main() {
-    flag.Parse()
+	flag.Parse()
 
-    rdb := client.NewRedisClient(&redis.Options{
-	Addr:         "localhost:6379",
-	PoolSize:     500,
-	MinIdleConns: 50,
-    })
-    defer rdb.Close()
+	rdb := client.NewRedisClient(&redis.Options{
+		Addr:         getEnv("REDIS_ADDR", "localhost:6379"),
+		Password:     getEnv("REDIS_PASSWORD", ""),
+		PoolSize:     500,
+		MinIdleConns: 50,
+	})
+	defer rdb.Close()
 
-    // Initialize balances
-    ctx := context.Background()
-    for i := 0; i < *users; i++ {
-	callerID := fmt.Sprintf("user-%d", 1000+i)
-	rdb.Set(ctx, "balance:"+callerID, 100.0, 0)
-    }
+	// Initialize balances
+	ctx := context.Background()
+	for i := 0; i < *users; i++ {
+		callerID := fmt.Sprintf("user-%d", 1000+i)
+		rdb.Set(ctx, "balance:"+callerID, 100.0, 0)
+	}
 
-    log.Printf("Starting simulation with %d users, %d calls each", *users, *calls)
+	log.Printf("Starting simulation with %d users, %d calls each", *users, *calls)
 
-    var wg sync.WaitGroup
-    startTime := time.Now()
+	var wg sync.WaitGroup
+	startTime := time.Now()
 
-    for i := 0; i < *users; i++ {
-	wg.Add(1)
-	callerID := fmt.Sprintf("user-%d", 1000+i)
-	go simulateUser(&wg, rdb, callerID, *calls, *shortRatio)
-	time.Sleep(10 * time.Millisecond) // Gradual start
-    }
+	for i := 0; i < *users; i++ {
+		wg.Add(1)
+		callerID := fmt.Sprintf("user-%d", 1000+i)
+		go simulateUser(&wg, rdb, callerID, *calls, *shortRatio)
+		time.Sleep(10 * time.Millisecond) // Gradual start
+	}
 
-    wg.Wait()
-    duration := time.Since(startTime)
-    log.Printf("Simulation completed in %v", duration)
+	wg.Wait()
+	duration := time.Since(startTime)
+	log.Printf("Simulation completed in %v", duration)
 }
 
 func simulateUser(wg *sync.WaitGroup, rdb *redis.Client, callerID string, callCount int, shortRatio float64) {
-    defer wg.Done()
+	defer wg.Done()
 
-    for i := 0; i < callCount; i++ {
-	sessionID := uuid.New().String()
-	calleeID := fmt.Sprintf("user-%d", 2000+rand.Intn(100))
-	ratePerMinute := 0.5 + rand.Float64()*1.5
+	for i := 0; i < callCount; i++ {
+		sessionID := uuid.New().String()
+		calleeID := fmt.Sprintf("user-%d", 2000+rand.Intn(100))
+		ratePerMinute := 0.5 + rand.Float64()*1.5
 
-	// Random call duration based on ratio
-	var callDuration time.Duration
-	if rand.Float64() < shortRatio {
-	    callDuration = time.Duration(10+rand.Intn(50)) * time.Second
-	} else {
-	    callDuration = time.Duration(120+rand.Intn(300)) * time.Second
+		// Random call duration based on ratio
+		var callDuration time.Duration
+		if rand.Float64() < shortRatio {
+			callDuration = time.Duration(10+rand.Intn(50)) * time.Second
+		} else {
+			callDuration = time.Duration(120+rand.Intn(300)) * time.Second
+		}
+
+		maxCost := ratePerMinute * (callDuration.Minutes() + 1.0)
+
+		// Start call - atomic reservation
+		if !reserveFunds(rdb, callerID, sessionID, maxCost, ratePerMinute, calleeID) {
+			continue // Insufficient funds
+		}
+
+		// Simulate call
+		time.Sleep(callDuration)
+
+		// End call - calculate cost and refund
+		completeCall(rdb, sessionID, callerID, ratePerMinute, callDuration)
 	}
-
-	maxCost := ratePerMinute * (callDuration.Minutes() + 1.0)
-
-	// Start call - atomic reservation
-	if !reserveFunds(rdb, callerID, sessionID, maxCost, ratePerMinute, calleeID) {
-	    continue // Insufficient funds
-	}
-
-	// Simulate call
-	time.Sleep(callDuration)
-
-	// End call - calculate cost and refund
-	completeCall(rdb, sessionID, callerID, ratePerMinute, callDuration)
-    }
 }
 
 func reserveFunds(rdb *redis.Client, callerID, sessionID string, maxCost, rate float64, calleeID string) bool {
-    ctx := context.Background()
-    
-    script := redis.NewScript(`
+	ctx := context.Background()
+
+	script := redis.NewScript(`
 	local balance = redis.call('GET', KEYS[1])
 	if not balance or tonumber(balance) < tonumber(ARGV[1]) then
 	    return 0
 	end
-	redis.call('DECRBY', KEYS[1], ARGV[1])
+	redis.call('INCRBYFLOAT', KEYS[1], -tonumber(ARGV[1]))
 	
 	local session = {
 	    session_id = ARGV[2],
@@ -108,25 +110,25 @@ func reserveFunds(rdb *redis.Client, callerID, sessionID string, maxCost, rate f
 	return 1
     `)
 
-    res, err := script.Run(ctx, rdb,
-	[]string{"balance:" + callerID},
-	maxCost, sessionID, rate, time.Now().Unix(), calleeID,
-    ).Result()
+	res, err := script.Run(ctx, rdb,
+		[]string{"balance:" + callerID},
+		maxCost, sessionID, rate, time.Now().Unix(), calleeID,
+	).Result()
 
-    if err != nil {
-	log.Printf("Reservation failed: %v", err)
-	return false
-    }
+	if err != nil {
+		log.Printf("Reservation failed: %v", err)
+		return false
+	}
 
-    return res.(int64) == 1
+	return res.(int64) == 1
 }
 
 func completeCall(rdb *redis.Client, sessionID, callerID string, rate float64, duration time.Duration) {
-    ctx := context.Background()
-    
-    actualCost := rate * duration.Minutes()
+	ctx := context.Background()
 
-    script := redis.NewScript(`
+	actualCost := rate * duration.Minutes()
+
+	script := redis.NewScript(`
 	local session_json = redis.call('GET', KEYS[1])
 	if not session_json then
 	    return 0
@@ -157,8 +159,15 @@ func completeCall(rdb *redis.Client, sessionID, callerID string, rate float64, d
 	return 1
     `)
 
-    script.Run(ctx, rdb,
-	[]string{"session:" + sessionID, "balance:" + callerID},
-	actualCost, time.Now().Unix(), int(duration.Seconds()),
-    )
+	script.Run(ctx, rdb,
+		[]string{"session:" + sessionID, "balance:" + callerID},
+		actualCost, time.Now().Unix(), int(duration.Seconds()),
+	)
+}
+
+func getEnv(key, fallback string) string {
+	if val := os.Getenv(key); val != "" {
+		return val
+	}
+	return fallback
 }

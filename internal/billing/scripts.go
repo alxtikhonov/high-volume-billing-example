@@ -18,8 +18,9 @@ if balance < tonumber(ARGV[1]) then
     return 0
 end
 
--- Reserve funds
-redis.call('DECRBY', KEYS[1], ARGV[1])
+-- Reserve funds. INCRBYFLOAT with a negated amount is used because rates
+-- and therefore reservations are fractional, while DECRBY only accepts integers.
+redis.call('INCRBYFLOAT', KEYS[1], -tonumber(ARGV[1]))
 
 -- Store session data
 local session = {
