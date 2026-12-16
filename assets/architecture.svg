@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="790" viewBox="0 0 1280 790" role="img" aria-labelledby="title desc">
+  <title id="title">High-Volume Billing Example architecture</title>
+  <desc id="desc">Clients call the Go HTTP API. The API runs Lua scripts against Redis to reserve and refund call funds and appends CDRs to the cdr_stream Redis Stream. A Go worker consumes the stream with a consumer group and batch-inserts CDRs into a partitioned PostgreSQL cdr table. A separate load simulator writes directly to Redis, bypassing the API. The database also contains unused balance_history and invoices tables.</desc>
+
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#132a41" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#fbbf24"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="790" fill="#0b1626"/>
+  <rect width="1280" height="790" fill="url(#grid)" opacity="0.55"/>
+  <rect width="1280" height="4" fill="url(#accent)"/>
+
+  <!-- Header -->
+  <text x="48" y="44" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" letter-spacing="2" fill="#7dd3fc">AL TIKHONOU / ENGINEERING PORTFOLIO</text>
+  <text x="48" y="84" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="32" font-weight="700" fill="#f1f5f9">High-Volume Billing Example — Architecture</text>
+  <text x="48" y="112" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="15" fill="#94a3b8">Go HTTP API and worker with a Redis hot path, Redis Streams, and PostgreSQL cold storage</text>
+
+  <!-- Clients -->
+  <rect x="48" y="190" width="180" height="140" rx="14" fill="#12233a" stroke="#2b4a68" stroke-width="1.5"/>
+  <text x="68" y="222" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="17" font-weight="600" fill="#f1f5f9">Clients</text>
+  <text x="68" y="248" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#94a3b8">HTTP / JSON callers</text>
+  <text x="68" y="272" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#7dd3fc">POST /call/start</text>
+  <text x="68" y="292" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#7dd3fc">POST /call/end</text>
+  <text x="68" y="316" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">start and end live calls</text>
+
+  <!-- Go API -->
+  <rect x="278" y="150" width="232" height="220" rx="14" fill="#12233a" stroke="#2b4a68" stroke-width="1.5"/>
+  <text x="298" y="182" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="17" font-weight="600" fill="#f1f5f9">Go API</text>
+  <text x="440" y="182" font-family="Consolas, 'Courier New', monospace" font-size="10" fill="#64748b">cmd/api</text>
+  <line x1="298" y1="196" x2="490" y2="196" stroke="#24445f" stroke-width="1"/>
+  <text x="298" y="220" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#cbd5e1">gorilla/mux · :8080</text>
+  <text x="298" y="246" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#7dd3fc">POST /call/start</text>
+  <text x="298" y="270" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#7dd3fc">POST /call/end</text>
+  <text x="298" y="294" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#7dd3fc">GET /health</text>
+  <text x="298" y="322" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">JSON responses;</text>
+  <text x="298" y="339" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">graceful shutdown</text>
+
+  <!-- Redis hot path -->
+  <rect x="560" y="150" width="290" height="290" rx="14" fill="#12233a" stroke="#2b4a68" stroke-width="1.5"/>
+  <text x="580" y="182" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="17" font-weight="600" fill="#f1f5f9">Redis 7 · hot path</text>
+  <text x="776" y="182" font-family="Consolas, 'Courier New', monospace" font-size="10" fill="#64748b">redis:7-alpine</text>
+  <line x1="580" y1="196" x2="830" y2="196" stroke="#24445f" stroke-width="1"/>
+  <text x="580" y="222" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#7dd3fc">balance:&lt;caller_id&gt;</text>
+  <text x="580" y="239" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">caller funds; updated with INCRBYFLOAT</text>
+  <text x="580" y="264" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#7dd3fc">session:&lt;session_id&gt;</text>
+  <text x="580" y="281" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">call JSON + max reservation, 24h TTL</text>
+  <text x="580" y="306" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#7dd3fc">Lua scripts</text>
+  <text x="580" y="323" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">atomic reserve and refund</text>
+  <rect x="576" y="336" width="258" height="86" rx="10" fill="#0a2033" stroke="#2c5a7c" stroke-width="1.2"/>
+  <text x="590" y="358" font-family="Consolas, 'Courier New', monospace" font-size="13" fill="#34d399">cdr_stream</text>
+  <text x="590" y="376" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#cbd5e1">Redis Stream · consumer group</text>
+  <text x="590" y="395" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#94a3b8">billing_workers · XADD on end</text>
+  <text x="590" y="412" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#64748b">one payload field: CDR JSON</text>
+
+  <!-- Go Worker -->
+  <rect x="900" y="150" width="300" height="220" rx="14" fill="#12233a" stroke="#2b4a68" stroke-width="1.5"/>
+  <text x="920" y="182" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="17" font-weight="600" fill="#f1f5f9">Go Worker</text>
+  <text x="1130" y="182" font-family="Consolas, 'Courier New', monospace" font-size="10" fill="#64748b">cmd/worker</text>
+  <line x1="920" y1="196" x2="1180" y2="196" stroke="#24445f" stroke-width="1"/>
+  <text x="920" y="222" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#cbd5e1">XREADGROUP · up to 100 msgs/batch</text>
+  <text x="920" y="246" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#cbd5e1">decode CDR JSON from payload</text>
+  <text x="920" y="270" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#cbd5e1">one PostgreSQL transaction per batch</text>
+  <text x="920" y="294" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#cbd5e1">XAck only after the commit</text>
+  <text x="920" y="322" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#94a3b8">CONSUMER_NAME (default worker-1)</text>
+  <text x="920" y="342" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#64748b">poll timeout 5s · batch size 100</text>
+
+  <!-- PostgreSQL -->
+  <rect x="900" y="450" width="300" height="190" rx="14" fill="#12233a" stroke="#2b4a68" stroke-width="1.5"/>
+  <text x="920" y="482" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="17" font-weight="600" fill="#f1f5f9">PostgreSQL 15</text>
+  <text x="1118" y="482" font-family="Consolas, 'Courier New', monospace" font-size="10" fill="#64748b">cold storage</text>
+  <line x1="920" y1="496" x2="1180" y2="496" stroke="#24445f" stroke-width="1"/>
+  <text x="920" y="520" font-family="Consolas, 'Courier New', monospace" font-size="12" fill="#34d399">cdr</text>
+  <text x="956" y="520" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#cbd5e1">RANGE partitioned by start_time</text>
+  <text x="920" y="542" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">PK (session_id, start_time)</text>
+  <text x="920" y="562" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">2024_01–2024_06 partitions + cdr_default</text>
+  <text x="920" y="582" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#94a3b8">balance_history, invoices: schema only</text>
+  <text x="920" y="608" font-family="Consolas, 'Courier New', monospace" font-size="11" fill="#cbd5e1">INSERT ... ON CONFLICT DO NOTHING</text>
+  <text x="920" y="626" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#64748b">create_cdr_partition() not scheduled</text>
+
+  <!-- Load simulator -->
+  <rect x="48" y="460" width="462" height="160" rx="14" fill="#12233a" stroke="#2b4a68" stroke-width="1.5"/>
+  <text x="68" y="492" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="17" font-weight="600" fill="#f1f5f9">Load simulator</text>
+  <text x="398" y="492" font-family="Consolas, 'Courier New', monospace" font-size="10" fill="#64748b">cmd/simulator</text>
+  <line x1="68" y1="506" x2="490" y2="506" stroke="#24445f" stroke-width="1"/>
+  <text x="68" y="530" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#cbd5e1">goroutine per virtual user · flags: -users -calls -short-ratio</text>
+  <text x="68" y="552" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#cbd5e1">reserve funds → sleep for simulated call duration → end call</text>
+  <text x="68" y="574" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="12" fill="#cbd5e1">seeds balance:user-N = 100 and publishes CDRs to cdr_stream</text>
+  <text x="68" y="598" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#fbbf24">bypasses the HTTP API; uses its own inline Lua scripts</text>
+
+  <!-- Arrows -->
+  <line x1="228" y1="260" x2="274" y2="260" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+  <text x="251" y="250" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#7dd3fc">HTTP</text>
+
+  <line x1="510" y1="260" x2="556" y2="260" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+  <text x="533" y="250" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#7dd3fc">Lua</text>
+
+  <line x1="850" y1="232" x2="896" y2="232" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="873" y="222" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#34d399">stream</text>
+
+  <line x1="1050" y1="370" x2="1050" y2="446" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="1060" y="413" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#34d399">batch INSERT</text>
+
+  <path d="M 400 460 L 400 420 L 620 420 L 620 444" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-amber)"/>
+  <text x="510" y="410" text-anchor="middle" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#fbbf24">direct Lua + XADD (bypasses HTTP API)</text>
+
+  <!-- Legend / footer -->
+  <line x1="48" y1="690" x2="1232" y2="690" stroke="#1e3a55" stroke-width="1"/>
+  <line x1="48" y1="716" x2="78" y2="716" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+  <text x="88" y="720" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#cbd5e1">request path (HTTP + Redis Lua)</text>
+  <line x1="300" y1="716" x2="330" y2="716" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-amber)"/>
+  <text x="340" y="720" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#cbd5e1">simulator → Redis (no API)</text>
+  <line x1="540" y1="716" x2="570" y2="716" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="580" y="720" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="11" fill="#cbd5e1">asynchronous CDR persistence (Streams → PostgreSQL)</text>
+  <text x="48" y="752" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#64748b">Reflects the code in cmd/, internal/billing, internal/worker, internal/redis, internal/postgres/schema.sql, and docker-compose.yml.</text>
+  <text x="48" y="770" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="10" fill="#64748b">Deep dives: docs/architecture.md · docs/examples.md · docs/benchmarks.md</text>
+</svg>
