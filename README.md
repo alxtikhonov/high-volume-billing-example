@@ -218,7 +218,7 @@ The included simulator is useful for exercising concurrency and correctness, but
 
 ### Automated tests
 
-There are currently **no `*_test.go` files** in this repository. `go test ./...` succeeds but reports `[no test files]` for every package; it does not exercise the billing logic or integrations. There is also no CI workflow checked in.
+`internal/billing/call_test.go` holds unit tests for the parts that need no Redis or PostgreSQL: `StartCall`/`EndCall` request validation and `CDR` decoding of both timestamp formats (RFC 3339 from the API, Unix seconds from the Lua scripts). `go test ./...` runs them; the other packages still report `[no test files]`, and integration tests against Redis/PostgreSQL and a CI workflow are not there yet.
 
 ### What was executed for this revision
 
@@ -229,7 +229,7 @@ Environment: Windows, Go 1.26.7, Docker 29.10.1, Redis 7.4.12 (`redis:7-alpine`)
 | `gofmt -l .` | no output (all Go files formatted) |
 | `go build ./...` | exit 0 |
 | `go vet ./...` | exit 0 |
-| `go test ./...` | exit 0; all packages report `[no test files]` |
+| `go test ./...` | exit 0; `internal/billing` unit tests pass, other packages report `[no test files]` |
 | `docker compose up -d` on a fresh volume | Redis and PostgreSQL started; schema applied automatically; all 10 relations present, including `cdr_default` |
 | Re-apply `schema.sql` with `psql -v ON_ERROR_STOP=1` | exit 0; idempotent |
 | API smoke flow under Compose on default ports | `/health` 200, `/call/start` 200, `/call/end` 200; 1 CDR persisted in `cdr_default` |
@@ -268,7 +268,7 @@ Full transcript and reproduction details are in [docs/examples.md](docs/examples
 - **Single-node Redis.** The Compose setup runs one Redis instance with AOF; there is no replication, Sentinel, or cluster. Because the Lua scripts create/write `session:*` and `cdr_stream` keys that are not declared in `KEYS`, the scripts are not safe on Redis Cluster.
 - **Stream and group names are hardcoded.** `cdr_stream` and `billing_workers` are constants across the API, worker, and simulator; only the consumer name and connections are configurable. Multiple workers must each get a unique `CONSUMER_NAME`.
 - **The simulator is not a benchmark driver.** It duplicates Lua logic, bypasses the HTTP API, sleeps for real call durations, and reports only start/end log lines. It does not measure latency, error rates, or throughput.
-- **No automated tests, CI, or published benchmark results.** The only verification is the manual local run documented in [Testing](#testing) and [docs/examples.md](docs/examples.md). The "10,000+ TPS" description is a design target, not a verified figure.
+- **No integration tests, CI, or published benchmark results.** `internal/billing` has unit tests, but Redis/PostgreSQL flows are only covered by the manual local run documented in [Testing](#testing) and [docs/examples.md](docs/examples.md). The "10,000+ TPS" description is a design target, not a verified figure.
 - **No hosted demo.** There is no live deployment or real homepage URL; the repository metadata should not advertise one until one exists.
 
 ## Project Structure
