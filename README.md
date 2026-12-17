@@ -2,6 +2,8 @@
 
 # High-Volume Billing Example
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A compact, runnable Go example of a **transactional billing hot path**: an HTTP API that atomically reserves and settles caller balances in Redis, a Redis Streams-backed worker that persists CDRs into a partitioned PostgreSQL table, and a load simulator that drives concurrent simulated calls.
 
 The original project description frames this as example code for handling **10,000+ transactions per second** in a billing system. That figure is a design target, not a benchmark result published in this repository — see [Performance Benchmarks](#performance-benchmarks).
@@ -24,7 +26,7 @@ The original project description frames this as example code for handling **10,0
 | Overlap | Shared domain vocabulary: "billing" and CDR (call detail record). Both care about correct monetary records. | Same |
 | Relationship | Different layers of a billing stack. A CDR emitted by this example could in principle become an input to a rating/reconciliation pipeline, but no integration exists. Both repositories remain independent. | |
 
-`cdr_billing` is MIT-licensed. This repository currently has **no `LICENSE` file** (see [License](#license)); neither project's license or scope should be assumed to apply to the other.
+`cdr_billing` is MIT-licensed, and so is this repository — see [License](#license). Neither project's scope should be assumed to apply to the other.
 
 ## Problem Statement
 
@@ -254,7 +256,6 @@ Full transcript and reproduction details are in [docs/examples.md](docs/examples
 
 ## Known Limitations
 
-- **No `LICENSE` file.** The repository has no license (GitHub reports no license), so reuse is not granted by implication; see [License](#license).
 - **Not production-ready security.** No authentication, authorization, TLS, rate limiting, or request-body size limits. Any caller can start a call for any caller ID; the rate is supplied in the request and not validated against a rate deck.
 - **Floating-point money.** Go `float64` + Lua `INCRBYFLOAT` + PostgreSQL `NUMERIC(10,4)` can accumulate rounding differences; there is no currency handling beyond an implicit "per minute" rate.
 - **Calls longer than 10 minutes are underbilled by the API.** `maxCost` is fixed at `rate × 10` and the end-call script only applies a refund when `maxCost > actualCost`; there is no additional debit when the actual cost exceeds the reservation.
@@ -315,8 +316,8 @@ Natural next steps for this example, in roughly increasing order of scope:
 - [ ] Add a pending-message recovery loop (`XAUTOCLAIM`), retry/backoff, and a dead-letter stream; expose processing metrics.
 - [ ] Abstract and schedule partition creation (for example `pg_partman` or a cron job); implement `balance_history`/`invoices` or remove them from the schema; add a migration tool.
 - [ ] Make stream/group names configurable and verify Redis Cluster compatibility (declare all keys via `KEYS`).
-- [ ] Add a hosted live demo only if a real, stable URL is available; add a `LICENSE` and `CONTRIBUTING.md` if the owner chooses to.
+- [ ] Add a hosted live demo only if a real, stable URL is available; add a `CONTRIBUTING.md` if the owner chooses to.
 
 ## License
 
-**No license is currently granted for this repository.** There is no `LICENSE` file, and GitHub reports no license for it. The original README contained no license section. Under default copyright rules, others may not reuse, modify, or distribute the code without permission from the copyright owner. If you are the owner and intend to allow reuse, add a `LICENSE` file (for example MIT, as in [`cdr_billing`](https://github.com/alxtikhonov/cdr_billing)); that decision is intentionally left to the owner. The MIT license of `cdr_billing` applies only to that repository, not to this one.
+MIT License. See [`LICENSE`](LICENSE).
