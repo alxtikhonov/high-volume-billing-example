@@ -129,7 +129,7 @@ For the data model, request flows, failure semantics, and a source map, see [doc
 | Hot store | Redis 7 (`redis:7-alpine`, AOF enabled) | balances, sessions, Lua scripts, Redis Streams |
 | Cold store | PostgreSQL 15 (`postgres:15-alpine`) | partitioned `cdr` table, unused `balance_history` and `invoices` tables |
 | Local orchestration | Docker Compose | `docker-compose.yml`, optional `Makefile` targets |
-| Client/verification tools used | `curl`, `psql`, `redis-cli` | manual smoke verification only; no automated test framework is checked in |
+| Client/verification tools used | `curl`, `psql`, `redis-cli` | manual smoke verification; the Go unit tests in `internal/billing` run under `go test ./...` |
 
 ## Quick Start
 
@@ -237,7 +237,7 @@ Environment: Windows, Go 1.26.7, Docker 29.10.1, Redis 7.4.12 (`redis:7-alpine`)
 | Simulator under Compose (`-users 2 -calls 1 -short-ratio 1.0`) | 2 CDRs persisted; `XLEN cdr_stream = 3`; consumer group `pending 0`, `lag 0` |
 | `make` targets | **not executed** — `make` was not installed in the verification environment; the equivalent `go run`/`go build` and `docker compose` commands were executed instead |
 
-Full transcript and reproduction details are in [docs/examples.md](docs/examples.md). The verification checks in this table are manual; repeatable automated tests are on the [Roadmap](#roadmap).
+Full transcript and reproduction details are in [docs/examples.md](docs/examples.md). The Redis/PostgreSQL checks in this table are manual; the unit tests run under `go test ./...` in CI.
 
 ## Design Decisions & Trade-offs
 
